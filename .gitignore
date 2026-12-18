@@ -3,6 +3,8 @@ package-lock.json
 .output
 .wxt
 .codegraph
+.opencode
+AGENTS.md
 stats.html
 stats-*.json
 *.local
