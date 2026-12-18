@@ -13,6 +13,23 @@
 
 Stop describing UI changes in vague words like _"the secondary button under the pricing card"_. **OneClickPositioning** lets you click any rendered DOM element — including inside **iframes** and **Shadow DOM** — and immediately extracts the exact context an AI coding agent (Cursor, Claude Code, Codex, GitHub Copilot, etc.) needs to locate and edit the source code.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="38%">
+      <img src="docs/screenshot-popup.png" alt="OneClickPositioning Popup Control Center" width="300">
+      <br>
+      <sub><b>Control Center Popup</b> — Output models, shortcuts &amp; recent grabs</sub>
+    </td>
+    <td align="center" width="62%">
+      <img src="docs/screenshot-picker.jpg" alt="OneClickPositioning In-Page Element Picker" width="520">
+      <br>
+      <sub><b>In-Page Picker &amp; Bento Popover</b> — Live highlight, stage snapshot &amp; DOM navigation</sub>
+    </td>
+  </tr>
+</table>
+
 ## Key Features
 
 - **Three Output Models**
