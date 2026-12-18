@@ -1,0 +1,11 @@
+node_modules
+package-lock.json
+.output
+.wxt
+.codegraph
+stats.html
+stats-*.json
+*.local
+.DS_Store
+web-ext.config.ts
+.idea
