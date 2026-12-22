@@ -99,6 +99,10 @@ lib/
 public/icon/             Extension icons (16, 32, 48, 96, 128 px)
 ```
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for release history.
+
 ## License
 
 [MIT](LICENSE)
