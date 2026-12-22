@@ -33,7 +33,7 @@ Stop describing UI changes in vague words like _"the secondary button under the 
 ## Key Features
 
 - **Three Output Models**
-  - **Locator only (`仅组件名`)**: Outputs a concise one-line locator (`Component (src/path/file.tsx:42) · selector`) with zero prompt boilerplate.
+  - **Locator only (`仅组件名`)**: Outputs a concise one-line locator (`Component (src/path/file.tsx:42) · selector · "visible text"`) with zero prompt boilerplate; textless elements fall back to a semantic attribute (`aria-label` / `placeholder` / `alt` / `title` / `data-testid`).
   - **Compact (`精简提示`)**: High-signal Markdown prompt tailored for fast, focused UI edits.
   - **Full context (`完整上下文`)**: Complete diagnostic context including XPath, DOM path, rendered box metrics, attributes, computed styles, parent/child structure, and grep hints.
 - **Framework Source Introspection**
