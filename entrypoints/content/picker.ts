@@ -1,5 +1,7 @@
+import { browser } from 'wxt/browser';
 import { buildElementContext, peekComponentHint, type ElementContext } from '@/lib/context';
 import { getMessages, getModelLabel } from '@/lib/i18n';
+import { MESSAGE_TYPES, type ExtensionMessage } from '@/lib/messages';
 import { buildPrompt, formatElementLocator } from '@/lib/prompt';
 import { describeElement } from '@/lib/selector';
 import {
@@ -39,7 +41,15 @@ const POPOVER_HTML = /* html */ `
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
   </button>
 </div>
-<div class="stage" data-ref="stage"></div>
+<div class="stage-wrap">
+  <div class="stage" data-ref="stage"></div>
+  <div class="stage-flash" data-ref="stage-flash" aria-hidden="true"></div>
+  <button type="button" class="stage-copy-btn" data-ref="copy-image">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+    <span data-ref="copy-image-label"></span>
+  </button>
+  <span class="stage-dims" data-ref="stage-dims" aria-hidden="true"></span>
+</div>
 <div class="bento-meta">
   <div class="bento-cell"><div class="bento-k" data-ref="k-tag"></div><div class="bento-v" data-ref="tag"></div></div>
   <div class="bento-cell"><div class="bento-k" data-ref="k-selector"></div><div class="bento-v" data-ref="selector"></div></div>
@@ -91,6 +101,10 @@ interface PopoverRefs {
   selector: HTMLDivElement;
   hint: HTMLDivElement;
   stage: HTMLDivElement;
+  stageFlash: HTMLDivElement;
+  stageCopyButton: HTMLButtonElement;
+  stageCopyLabel: HTMLSpanElement;
+  stageDims: HTMLSpanElement;
   request: HTMLTextAreaElement;
   copyButton: HTMLButtonElement;
   copyLabel: HTMLSpanElement;
@@ -141,7 +155,9 @@ export class ElementPicker {
   private hoverRafId: number | null = null;
   private viewportRafId: number | null = null;
   private copyResetTimer: number | null = null;
+  private copyImageResetTimer: number | null = null;
   private bannerTimer: number | null = null;
+  private isCapturingImage = false;
 
   onEnded: (() => void) | null = null;
 
@@ -196,11 +212,14 @@ export class ElementPicker {
     if (this.hoverRafId !== null) cancelAnimationFrame(this.hoverRafId);
     if (this.viewportRafId !== null) cancelAnimationFrame(this.viewportRafId);
     if (this.copyResetTimer !== null) clearTimeout(this.copyResetTimer);
+    if (this.copyImageResetTimer !== null) clearTimeout(this.copyImageResetTimer);
     if (this.bannerTimer !== null) clearTimeout(this.bannerTimer);
     this.hoverRafId = null;
     this.viewportRafId = null;
     this.copyResetTimer = null;
+    this.copyImageResetTimer = null;
     this.bannerTimer = null;
+    this.isCapturingImage = false;
 
     this.setPageCursor(false);
     this.host?.remove();
@@ -689,6 +708,10 @@ export class ElementPicker {
       selector: q('selector'),
       hint: q('hint'),
       stage: q('stage'),
+      stageFlash: q('stage-flash'),
+      stageCopyButton: q('copy-image'),
+      stageCopyLabel: q('copy-image-label'),
+      stageDims: q('stage-dims'),
       request: q('request'),
       copyButton: q('copy'),
       copyLabel: q('copy-label'),
@@ -722,6 +745,7 @@ export class ElementPicker {
       }
     });
     refs.copyButton.addEventListener('click', () => void this.copy(refs.request.value, refs.copyButton));
+    refs.stageCopyButton.addEventListener('click', () => void this.copyImage(refs.stageCopyButton));
     refs.repickButton.addEventListener('click', () => this.start());
     refs.closeButton.addEventListener('click', () => this.finish());
     refs.previewToggle.addEventListener('click', () => {
@@ -773,7 +797,13 @@ export class ElementPicker {
       refs.hint.classList.add('is-empty');
     }
 
-    if (this.selected?.isConnected) this.paintStage(refs.stage, this.selected);
+    if (this.selected?.isConnected) {
+      this.paintStage(refs.stage, this.selected);
+      const rect = this.selected.getBoundingClientRect();
+      refs.stageDims.textContent = `${Math.round(rect.width)} × ${Math.round(rect.height)}`;
+    } else {
+      refs.stageDims.textContent = '';
+    }
     this.syncPopoverLocalizedText();
     this.renderRefChips();
     if (options.focus !== false) refs.request.focus();
@@ -786,6 +816,11 @@ export class ElementPicker {
 
     refs.repickButton.title = m.repickTitle;
     refs.closeButton.title = m.closeTitle;
+    refs.stageCopyButton.title = m.copyImageTitle;
+    refs.stageCopyButton.setAttribute('aria-label', m.copyImageTitle);
+    if (refs.stageCopyButton.dataset.copied !== 'true' && refs.stageCopyButton.dataset.failed !== 'true') {
+      refs.stageCopyLabel.textContent = m.copyImage;
+    }
     refs.kTag.textContent = m.metaTag;
     refs.kSelector.textContent = m.metaSelector;
     refs.kText.textContent = m.metaText;
@@ -977,6 +1012,116 @@ export class ElementPicker {
     });
   }
 
+  private async copyImage(button: HTMLButtonElement): Promise<void> {
+    const el = this.selected;
+    if (!el?.isConnected || this.isCapturingImage) return;
+
+    this.isCapturingImage = true;
+    button.disabled = true;
+    delete button.dataset.copied;
+    delete button.dataset.failed;
+
+    const m = getMessages(this.settings.language);
+    let copied = false;
+
+    try {
+      // Initiate clipboard write synchronously in the click gesture with a lazy Blob promise
+      // so Chrome keeps user activation across the background captureVisibleTab IPC round-trip.
+      const blobPromise = this.captureElementPng(el);
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
+        copied = true;
+      } else {
+        await blobPromise;
+        copied = false;
+      }
+    } catch {
+      copied = false;
+    } finally {
+      this.isCapturingImage = false;
+      button.disabled = false;
+    }
+
+    if (this.copyImageResetTimer !== null) clearTimeout(this.copyImageResetTimer);
+    if (copied) {
+      button.dataset.copied = 'true';
+      if (this.popRefs) {
+        this.popRefs.stageCopyLabel.textContent = m.copiedImage;
+        this.popRefs.stageFlash.classList.add('is-active');
+        window.setTimeout(() => this.popRefs?.stageFlash.classList.remove('is-active'), 160);
+      }
+      this.showBanner(`✓ ${m.copiedImageToast}`, { isToast: true, autoHideMs: 2000 });
+    } else {
+      button.dataset.failed = 'true';
+      if (this.popRefs) this.popRefs.stageCopyLabel.textContent = m.copyImageFailed;
+    }
+
+    this.copyImageResetTimer = window.setTimeout(() => {
+      delete button.dataset.copied;
+      delete button.dataset.failed;
+      this.syncPopoverLocalizedText();
+    }, 1800);
+  }
+
+  private async captureElementPng(el: Element): Promise<Blob> {
+    const initialRect = el.getBoundingClientRect();
+    const isOffscreen =
+      initialRect.right <= 0 ||
+      initialRect.bottom <= 0 ||
+      initialRect.left >= window.innerWidth ||
+      initialRect.top >= window.innerHeight;
+    if (isOffscreen) {
+      el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' as ScrollBehavior });
+      await nextFrame();
+    }
+
+    const crop = resolveViewportCropRect(el);
+    if (crop.width < 1 || crop.height < 1) {
+      throw new Error('Element has no visible area');
+    }
+
+    const host = this.host;
+    const prevVisibility = host?.style.visibility ?? '';
+    let dataUrl: string | null = null;
+    try {
+      if (host) host.style.visibility = 'hidden';
+      await nextFrame();
+      await nextFrame();
+      dataUrl = (await browser.runtime.sendMessage({ type: MESSAGE_TYPES.captureTab } satisfies ExtensionMessage)) as string | null;
+    } finally {
+      if (host) host.style.visibility = prevVisibility;
+    }
+
+    if (!dataUrl) {
+      throw new Error('Tab capture failed');
+    }
+
+    const res = await fetch(dataUrl);
+    const fullBlob = await res.blob();
+    const bitmap = await createImageBitmap(fullBlob);
+    try {
+      const scaleX = bitmap.width / crop.viewportWidth;
+      const scaleY = bitmap.height / crop.viewportHeight;
+      const sx = Math.max(0, Math.round(crop.left * scaleX));
+      const sy = Math.max(0, Math.round(crop.top * scaleY));
+      const sw = Math.max(1, Math.min(bitmap.width - sx, Math.round(crop.width * scaleX)));
+      const sh = Math.max(1, Math.min(bitmap.height - sy, Math.round(crop.height * scaleY)));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = sw;
+      canvas.height = sh;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas context unavailable');
+      ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      const pngBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!pngBlob) throw new Error('PNG encoding failed');
+      return pngBlob;
+    } finally {
+      bitmap.close();
+    }
+  }
+
   private async copy(request: string, button: HTMLButtonElement): Promise<void> {
     if (!this.context) return;
     const prompt = buildPrompt(this.context, request, {
@@ -1159,6 +1304,58 @@ function colorAlpha(color: string): number | null {
     return 1;
   }
   return null;
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+function resolveViewportCropRect(el: Element): {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  viewportWidth: number;
+  viewportHeight: number;
+} {
+  const rect = el.getBoundingClientRect();
+  let offsetX = 0;
+  let offsetY = 0;
+  let topWin: Window = window;
+
+  while (topWin !== topWin.parent) {
+    try {
+      const frameEl = topWin.frameElement;
+      if (!frameEl) break;
+      const frameRect = frameEl.getBoundingClientRect();
+      offsetX += frameRect.left;
+      offsetY += frameRect.top;
+      topWin = topWin.parent;
+    } catch {
+      break;
+    }
+  }
+
+  const vw = topWin.innerWidth;
+  const vh = topWin.innerHeight;
+  const rawLeft = rect.left + offsetX;
+  const rawTop = rect.top + offsetY;
+  const rawRight = rect.right + offsetX;
+  const rawBottom = rect.bottom + offsetY;
+
+  const left = Math.max(0, rawLeft);
+  const top = Math.max(0, rawTop);
+  const right = Math.min(vw, rawRight);
+  const bottom = Math.min(vh, rawBottom);
+
+  return {
+    left,
+    top,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - top),
+    viewportWidth: vw,
+    viewportHeight: vh,
+  };
 }
 
 async function writeToClipboard(text: string): Promise<boolean> {

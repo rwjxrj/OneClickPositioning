@@ -4,6 +4,7 @@ export const MESSAGE_TYPES = {
   ended: 'ocp:ended',
   startTab: 'ocp:start-tab',
   toggleTab: 'ocp:toggle-tab',
+  captureTab: 'ocp:capture-tab',
 } as const;
 
 /** Reply a content script sends back so the background knows it's alive. */
@@ -23,4 +24,6 @@ export type ExtensionMessage =
   /** Popup → background: start picking on the active (or given) tab. */
   | { type: typeof MESSAGE_TYPES.startTab; tabId?: number }
   /** Content → background: toggle picking via in-page hotkey across all frames. */
-  | { type: typeof MESSAGE_TYPES.toggleTab };
+  | { type: typeof MESSAGE_TYPES.toggleTab }
+  /** Content → background: capture the visible viewport of the sender tab as a PNG data URL. */
+  | { type: typeof MESSAGE_TYPES.captureTab };

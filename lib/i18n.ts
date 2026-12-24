@@ -47,6 +47,11 @@ export interface Messages {
   copyFull: string;
   copied: string;
   copyFailed: string;
+  copyImage: string;
+  copyImageTitle: string;
+  copiedImage: string;
+  copiedImageToast: string;
+  copyImageFailed: string;
   instantCopiedToast: string;
   refHintBanner: string;
 }
@@ -98,6 +103,11 @@ const ZH: Messages = {
   copyFull: '复制完整提示词',
   copied: '已复制 ✓',
   copyFailed: '复制失败',
+  copyImage: '复制图片',
+  copyImageTitle: '截取组件 PNG 并复制到剪贴板',
+  copiedImage: '已复制 PNG',
+  copiedImageToast: '已复制组件图片，可直接 Ctrl+V 粘贴',
+  copyImageFailed: '截图失败',
   instantCopiedToast: '已复制组件定位',
   refHintBanner: '正在选择引用组件，按 Esc 返回',
 };
@@ -149,6 +159,11 @@ const EN: Messages = {
   copyFull: 'Copy full prompt',
   copied: 'Copied ✓',
   copyFailed: 'Copy failed',
+  copyImage: 'Copy image',
+  copyImageTitle: 'Capture component PNG and copy to clipboard',
+  copiedImage: 'Copied PNG',
+  copiedImageToast: 'Component image copied — paste with Ctrl+V',
+  copyImageFailed: 'Capture failed',
   instantCopiedToast: 'Copied component locator',
   refHintBanner: 'Picking reference element — press Esc to cancel',
 };

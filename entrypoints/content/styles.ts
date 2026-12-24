@@ -297,15 +297,20 @@ export const PICKER_STYLES = /* css */ `
   color: #18181b;
 }
 
-/* Stage: compact rounded checkerboard preview. */
+/* Stage: compact rounded checkerboard preview with floating copy-image control. */
+.stage-wrap {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #e4e4e7;
+}
+
 .stage {
   height: 132px;
-  border-radius: 12px;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e4e4e7;
   background-color: #fff;
   background-image:
     linear-gradient(45deg, #f4f4f5 25%, transparent 25%),
@@ -314,6 +319,85 @@ export const PICKER_STYLES = /* css */ `
     linear-gradient(-45deg, transparent 75%, #f4f4f5 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.stage-flash {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.86);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+  z-index: 3;
+}
+
+.stage-flash.is-active {
+  opacity: 1;
+}
+
+.stage-copy-btn {
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(24, 24, 27, 0.12);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  color: #18181b;
+  font: 600 11px/1 var(--ocp-sans);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.stage-copy-btn:hover {
+  background: #18181b;
+  color: #ffffff;
+  border-color: #18181b;
+}
+
+.stage-copy-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.stage-copy-btn[data-copied="true"] {
+  background: #16a34a;
+  color: #ffffff;
+  border-color: #16a34a;
+}
+
+.stage-copy-btn[data-failed="true"] {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+.stage-dims {
+  position: absolute;
+  bottom: 7px;
+  left: 8px;
+  z-index: 2;
+  pointer-events: none;
+  font: 500 10px/1 var(--ocp-mono);
+  color: #71717a;
+  background: rgba(255, 255, 255, 0.86);
+  padding: 3px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.stage-dims:empty {
+  display: none;
 }
 
 .preview-fit {

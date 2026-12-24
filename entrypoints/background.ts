@@ -75,6 +75,22 @@ export default defineBackground(() => {
       return false;
     }
 
+    if (message?.type === MESSAGE_TYPES.captureTab) {
+      void (async () => {
+        try {
+          const windowId = sender.tab?.windowId;
+          const dataUrl =
+            windowId !== undefined
+              ? await browser.tabs.captureVisibleTab(windowId, { format: 'png' })
+              : await browser.tabs.captureVisibleTab({ format: 'png' });
+          sendResponse(dataUrl ?? null);
+        } catch {
+          sendResponse(null);
+        }
+      })();
+      return true;
+    }
+
     return false;
   });
 
